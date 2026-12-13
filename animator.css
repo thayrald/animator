@@ -142,9 +142,16 @@ html, body { width: 100%; height: 100%; overflow: hidden; }
   overflow: hidden;
   position: relative;
   display: flex;
+  flex-direction: column;
+  background: #0a0a14;
+}
+/* The space above the controls bar; the drawing is the largest square that fits. */
+.stage-area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
   align-items: center;
   justify-content: center;
-  background: #0a0a14;
   container-type: size;
 }
  
@@ -198,13 +205,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; }
   height: 100%;
 }
  
-/* The drawing and its controls: the controls float over the bottom of the pane. */
+/* The drawing and its controls: the controls sit in a bar below the drawing,
+   so they never cover it. */
 .controls {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
-  z-index: 10;
+  flex-shrink: 0;
+  margin: 0 12px 12px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -226,21 +231,31 @@ html, body { width: 100%; height: 100%; overflow: hidden; }
  
 /* ── Bubble Pop ─────────────────────────────────────────────────────────── */
  
-/* The score, top right. */
+/* The strip above the drawing that holds the score, at the right. It has a
+   fixed height so the drawing stays the same size whatever it shows. */
+.top-bar {
+  flex-shrink: 0;
+  height: 48px;
+  padding: 8px 12px 0;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+/* The score: one line of items, in the strip above the drawing. */
 .hud {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 10;
-  padding: 6px 12px;
-  text-align: right;
-  font-size: 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  padding: 5px 12px;
+  font-size: 15px;
   background: rgba(15, 15, 30, 0.85);
   border: 1px solid #3a3a5e;
   border-radius: 6px;
 }
 .hud-win {
-  margin-top: 4px;
   color: #9ae6b4;
   font-weight: 600;
 }
@@ -287,3 +302,148 @@ html, body { width: 100%; height: 100%; overflow: hidden; }
   to { opacity: 0; transform: scale(1.7); }
 }
  
+/* ── Piano ──────────────────────────────────────────────────────────────── */
+
+/* The piano drawing's clickable keys, over the canvas like the bubble layer. */
+.piano-layer {
+  /* Dragging across the keys plays them, so it must not scroll or select. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.piano-key {
+  fill: transparent;
+  cursor: pointer;
+  transition: fill 0.15s;
+}
+/* Darken the drawn black keys so they read as black keys. */
+.piano-key.black { fill: rgba(0, 0, 0, 0.45); }
+.piano-key:hover { fill: rgba(255, 255, 255, 0.12); }
+.piano-key.lit { fill: rgba(255, 255, 255, 0.6); transition: none; }
+
+/* The song's bubbles: each one is hidden until its turn, falls into place over
+   its key (the first two thirds of the animation, piano.bubble_lead_ms), and
+   pops as its note plays. Its delay (set inline) is its note's time. */
+.song-bubble {
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  opacity: 0;
+}
+@keyframes song-bubble-a {
+  0%     { opacity: 0; transform: translateY(-140px) scale(0.4); }
+  20%    { opacity: 1; }
+  66.67% { opacity: 1; transform: translateY(0) scale(1); }
+  78%    { opacity: 0.8; transform: translateY(0) scale(1.35); }
+  100%   { opacity: 0; transform: translateY(0) scale(1.8); }
+}
+@keyframes song-bubble-b {
+  0%     { opacity: 0; transform: translateY(-140px) scale(0.4); }
+  20%    { opacity: 1; }
+  66.67% { opacity: 1; transform: translateY(0) scale(1); }
+  78%    { opacity: 0.8; transform: translateY(0) scale(1.35); }
+  100%   { opacity: 0; transform: translateY(0) scale(1.8); }
+}
+
+/* ── Rhythm game ────────────────────────────────────────────────────────── */
+
+/* The line the bubbles fall to. */
+.rhythm-line {
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 4;
+  stroke-dasharray: 14 10;
+  pointer-events: none;
+}
+
+/* A falling bubble: hidden until its turn, it falls to the line in the first
+   three quarters of its animation (its fall time), arriving on its beat, then
+   keeps falling and fades if it is missed. Its delay (set inline) is its
+   note's time. */
+.rhythm-bubble {
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  fill-opacity: 0.4;
+  stroke-width: 4;
+  opacity: 0;
+}
+@keyframes rhythm-fall-a {
+  0%   { opacity: 0; transform: translateY(-400px); }
+  8%   { opacity: 1; }
+  75%  { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(133px); }
+}
+@keyframes rhythm-fall-b {
+  0%   { opacity: 0; transform: translateY(-400px); }
+  8%   { opacity: 1; }
+  75%  { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(133px); }
+}
+/* A hit bubble bursts on the line; a perfect hit bursts brighter. */
+.rhythm-bubble.hit { animation-timing-function: ease-out; }
+.rhythm-bubble.perfect { fill-opacity: 0.9; }
+@keyframes rhythm-pop {
+  0%   { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(2); }
+}
+
+/* Each key's computer key. */
+.key-label {
+  pointer-events: none;
+  fill: white;
+  stroke: rgba(0, 0, 0, 0.7);
+  stroke-width: 4;
+  paint-order: stroke;
+  font: bold 30px ui-monospace, "SF Mono", Menlo, monospace;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+
+.rhythm-judgement {
+  min-width: 5em;
+  color: #ffe58a;
+  font-weight: 600;
+}
+
+/* ── Finger pointer ─────────────────────────────────────────────────────── */
+
+/* On the pianos, the mouse pointer is a finger pointing up, like a normal pointer, its
+   fingertip exactly where a click lands. While the button is held, the finger
+   dips down onto the key, as if pressing it. If the browser can't show the
+   picture, it falls back to the usual hand pointer. */
+.piano-layer.finger,
+.piano-layer.finger .piano-key {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='56'%3E%3Ctext x='4' y='44' font-size='40'%3E%F0%9F%91%86%3C/text%3E%3C/svg%3E") 22 6, pointer;
+}
+.piano-layer.finger:active,
+.piano-layer.finger:active .piano-key {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='56'%3E%3Ctext x='4' y='50' font-size='40'%3E%F0%9F%91%86%3C/text%3E%3C/svg%3E") 22 6, pointer;
+}
+
+/* Each key's lane: a faint line in the key's colour that its bubbles slide
+   down. The bubbles start rhythm.lane_length (400) above the line, matching
+   the -400px in the rhythm-fall animations. */
+.rhythm-lane {
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-opacity: 0.3;
+  pointer-events: none;
+}
+.rhythm-lane.black {
+  stroke-width: 4;
+  stroke-dasharray: 10 10;
+}
+
+/* The rhythm games' Start/Restart and Pause/Resume buttons, side by side. */
+.play-buttons {
+  display: flex;
+  gap: 6px;
+}
